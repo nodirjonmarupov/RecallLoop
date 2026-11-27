@@ -11,6 +11,8 @@ from app.api.deps import get_current_user
 from app.database.session import get_db
 from app.models import User
 from app.core.config import settings
+from app.services.telegram import send_telegram_message
+
 
 from app.schemas.telegram import (
     TelegramConnectResponse,
@@ -45,9 +47,42 @@ async def telegram_webhook(
     # 1. Kelgan xabarni tekshirish
     if update.message is None or update.message.text is None:
         return {"message": "Invalid message"}
+    message_text = update.message.text.strip()
 
-    code = update.message.text.strip()
+    if message_text == "/start":
+        await send_telegram_message(
+            str(update.message.chat.id),
+            "Salom! RecallLoop botiga xush kelibsiz.\n\n"
+            "Hisobingizni ulash uchun saytdan ulanish kodini oling "
+            "va shu yerga yuboring.\n\n"
+            "Buyruqlar: /help",
+        )
+        return {"message": "Start command handled"}
+
+    if message_text == "/help":
+        await send_telegram_message(
+            str(update.message.chat.id),
+            "RecallLoop buyruqlari:\n"
+            "/start - Botni boshlash\n"
+            "/help - Yordam olish\n"
+            "/connect - Hisobni ulash bo'yicha yo'riqnoma",
+        )
+        return {"message": "Help command handled"}
+    
+    if message_text == "/connect":
+        await send_telegram_message(
+            str(update.message.chat.id),
+            "RecallLoop hisobingizni ulash uchun:\n\n"
+            "1. RecallLoop saytiga kiring.\n"
+            "2. Telegram ulash kodini oling.\n"
+            "3. Kodni shu chatga alohida xabar qilib yuboring.\n\n"
+            "Kod 10 daqiqa amal qiladi.",
+        )
+        return {"message": "Connect instructions sent"}
+
+    code = message_text
     chat_id = str(update.message.chat.id)
+   
 
     # 2. Kod egasini va amal qilish muddatini tekshirish
     result = await db.execute(
@@ -60,8 +95,12 @@ async def telegram_webhook(
     user = result.scalar_one_or_none()
 
     if user is None:
+        await send_telegram_message(
+            chat_id,
+            "❌ Kod noto‘g‘ri yoki muddati tugagan.\n"
+            "Saytdan yangi kod oling.",
+        )
         return {"message": "Invalid or expired code"}
-
     # 3. Telegram akkaunti boshqa foydalanuvchiga bog‘langanmi?
     existing_result = await db.execute(
         select(User).where(
@@ -85,6 +124,11 @@ async def telegram_webhook(
     user.telegram_link_expires_at = None
 
     await db.commit()
+    await send_telegram_message(
+        chat_id,
+        "✅ RecallLoop hisobingiz muvaffaqiyatli ulandi!\n\n"
+        "Endi takrorlash eslatmalarini shu bot orqali olasiz.",
+    )
 
     return {"message": "Telegram connected successfully"}
 

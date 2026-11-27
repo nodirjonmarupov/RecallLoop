@@ -23,6 +23,7 @@ async def create_topic(
 ):
     topic = Topic(
         title=topic_data.title,
+        notes=topic_data.notes,
         learned_at=date.today(),
         user=current_user,
     )

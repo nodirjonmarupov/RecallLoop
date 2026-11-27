@@ -5,6 +5,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
 from app.api.deps import get_current_user
 from app.database.session import get_db
@@ -24,6 +25,7 @@ async def get_today_reviews(
     result = await db.execute(
         select(Review)
         .join(Review.topic)
+        .options(selectinload(Review.topic))
         .where(
             Topic.user_id == current_user.id,
             Review.review_date <= today,
@@ -32,7 +34,21 @@ async def get_today_reviews(
         .order_by(Review.review_date)
     )
 
-    return result.scalars().all()
+    reviews = result.scalars().all()
+
+    return [
+        {
+            "id": r.id,
+            "topic_id": r.topic_id,
+            "topic_title": r.topic.title,
+            "topic_notes": r.topic.notes,
+            "review_date": r.review_date,
+            "status": r.status,
+            "completed_at": r.completed_at,
+            "sent_at": r.sent_at,
+        }
+        for r in reviews
+    ]
 
 
 @router.patch("/{review_id}/complete", response_model=ReviewResponse)

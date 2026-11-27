@@ -10,6 +10,8 @@ class ReviewResponse(BaseModel):
     id: UUID
     topic_id: UUID
     review_date: date
+    topic_title: str | None = None
+    topic_notes: str | None = None
     status: ReviewStatus
     completed_at: datetime | None
     sent_at: datetime | None

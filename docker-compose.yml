@@ -12,6 +12,43 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql
 
+  backend:
+    build: .
+    container_name: recallloop_backend
+    command: uv run uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+    volumes:
+      - .:/app
+    ports:
+      - "8000:8000"
+    environment:
+      - DATABASE_URL=postgresql://recallloop:recallloop_dev@db:5432/recallloop
+    depends_on:
+      - db
+    restart: unless-stopped
+
+  scheduler:
+    build: .
+    container_name: recallloop_scheduler
+    command: uv run python -m app.workers.review_scheduler
+    volumes:
+      - .:/app
+    environment:
+      - DATABASE_URL=postgresql://recallloop:recallloop_dev@db:5432/recallloop
+      - PYTHONUNBUFFERED=1
+    depends_on:
+      - db
+    restart: unless-stopped
+
+  frontend:
+    build: ./recallloop-frontend
+    container_name: recallloop_frontend
+    ports:
+      - "5173:5173"
+    depends_on:
+      - backend
+    restart: unless-stopped
+    volumes:
+      - ./recallloop-frontend/src:/app/src
 volumes:
   postgres_data:
-  
+

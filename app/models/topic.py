@@ -2,7 +2,7 @@ import uuid
 from datetime import UTC, date, datetime
 from typing import TYPE_CHECKING
 
-from sqlalchemy import Date, DateTime, ForeignKey, String, Uuid
+from sqlalchemy import Date, DateTime, ForeignKey, String, Uuid,Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database.base import Base
@@ -31,6 +31,11 @@ class Topic(Base):
         nullable=False,
     )
 
+    notes: Mapped[str | None] = mapped_column(
+        Text,
+        nullable=True,
+    )
+    
     learned_at: Mapped[date] = mapped_column(
         Date,
         nullable=False,

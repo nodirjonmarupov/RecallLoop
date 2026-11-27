@@ -6,7 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
 from app.database.session import SessionLocal
-from app.models import Review, ReviewStatus,User,Topic
+from app.models import Review, ReviewStatus, Topic, User
 from app.services.telegram import send_telegram_message
 
 
@@ -17,10 +17,8 @@ async def check_due_reviews() -> None:
         result = await db.execute(
             select(Review)
             .join(Review.topic)
-            .join(Review.topic.user)
-            .options(
-                selectinload(Review.topic).selectinload(Topic.user)
-            )
+            .join(Topic.user)
+            .options(selectinload(Review.topic).selectinload(Topic.user))
             .where(
                 Review.review_date <= today,
                 Review.status == ReviewStatus.PENDING,
@@ -36,12 +34,23 @@ async def check_due_reviews() -> None:
             chat_id = review.topic.user.telegram_chat_id
 
             message = (
-                f"📚 RecallLoop — Takrorlash vaqti!\n\n"
-                f"Mavzu: {review.topic.title}\n"
-                f"Bugun ushbu mavzuni takrorlash vaqti keldi."
-            )
+                f"📚 Takrorlash vaqti!\n"
+                f"━━━━━━━━━━━━━━━━\n"
+                f"📌 Mavzu: {review.topic.title}\n"
+                + (f"📝 {review.topic.notes}\n" if review.topic.notes else "")
+                + f"━━━━━━━━━━━━━━━━\n"
+                f"🔁 Bugun ushbu mavzuni takrorlang!"
+            ),
 
-            await send_telegram_message(chat_id, message)
+            try:
+                await send_telegram_message(chat_id, message)
+                review.sent_at = datetime.now(UTC)
+                await db.commit()
+            except Exception as exc:
+                await db.rollback()
+                print(f"Review {review.id} uchun xabar yuborishda xato: {exc}")
+
+
 async def main() -> None:
     scheduler = AsyncIOScheduler(timezone="UTC")
 
