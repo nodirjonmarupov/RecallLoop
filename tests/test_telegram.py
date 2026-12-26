@@ -1,10 +1,21 @@
 
 from datetime import UTC, datetime, timedelta
+from unittest.mock import AsyncMock
+
 
 import pytest
 
 from app.models import User
 from app.core.config import settings
+
+@pytest.fixture(autouse=True)
+def mock_send_telegram_message(monkeypatch):
+    mock = AsyncMock()
+    monkeypatch.setattr(
+        "app.api.v1.telegram.send_telegram_message",
+        mock,
+    )
+    return mock
 
 
 @pytest.mark.asyncio
